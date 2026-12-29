@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JapOS package repository</title>
+<style>
+body { font-family: sans-serif; margin: 2em auto; max-width: 46em; padding: 0 1em; line-height: 1.5; }
+code { background: #f0f0f0; padding: 0.1em 0.3em; }
+pre { background: #f0f0f0; padding: 1em; overflow-x: auto; }
+table { border-collapse: collapse; }
+td, th { border: 1px solid #ccc; padding: 0.3em 0.6em; text-align: left; }
+</style>
+</head>
+<body>
+<h1>JapOS package repository</h1>
+<p>Packages for the <code>pkg</code> package manager of
+<a href="https://github.com/antoniokiddev90/JapOS">JapOS</a>, served as
+uncompressed <code>.tar</code> files with SHA-256 checksums in the index.</p>
+<pre>pkg update
+pkg list
+pkg install lua-5.3 japbasic zepto ssh server term-games</pre>
+<p>Machine-readable index: <a href="index.txt">index.txt</a></p>
+<table>
+<tr><th>Package</th><th>Version</th><th>Description</th></tr>
+<tr><td><a href="packages/hello-1.0.0.tar">hello</a></td><td>1.0.0</td><td>Hello world test package for the JapOS pkg manager</td></tr>
+<tr><td><a href="packages/japbasic-1.0.0.tar">japbasic</a></td><td>1.0.0</td><td>Simple BASIC interpreter with interactive mode and examples</td></tr>
+<tr><td><a href="packages/lua-5.3-5.3.6.tar">lua-5.3</a></td><td>5.3.6</td><td>Lua 5.3.6 interpreter, compiler and static library</td></tr>
+<tr><td><a href="packages/server-1.0.0.tar">server</a></td><td>1.0.0</td><td>Static HTTP/1.1 file server with a configuration file</td></tr>
+<tr><td><a href="packages/ssh-1.0.0.tar">ssh</a></td><td>1.0.0</td><td>SSH-2 client with password and public key authentication</td></tr>
+<tr><td><a href="packages/term-games-1.0.0.tar">term-games</a></td><td>1.0.0</td><td>20 fullscreen terminal games with a menu, scores and high scores</td></tr>
+<tr><td><a href="packages/zepto-1.0.0.tar">zepto</a></td><td>1.0.0</td><td>Fullscreen text editor with configurable syntax highlighting for C, ASM, Lua and Basic</td></tr>
+</table>
+<p>Sources live in <code>source/</code> in the
+<a href="https://github.com/antoniokiddev90/JapOS-repo">GitHub repository</a>.
+Lua is Copyright Lua.org, PUC-Rio, under the MIT license.</p>
+</body>
+</html>

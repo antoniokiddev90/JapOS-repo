@@ -1,0 +1,8 @@
+# JapOS package index: name|version|file|size|sha256|depends|description
+hello|1.0.0|hello-1.0.0.tar|71680|248aaef168221e845c2b56b00c746ecca7e61fc1e8ee3c6c48c0a451ffe3c255|-|Hello world test package for the JapOS pkg manager
+japbasic|1.0.0|japbasic-1.0.0.tar|163840|9b76da0b0db46f3046415121df631a93f867fac0d3a1421ad3a51e37d63449b3|-|Simple BASIC interpreter with interactive mode and examples
+lua-5.3|5.3.6|lua-5.3-5.3.6.tar|1095680|8102fcded7a06f41686541b35a9df9f72345d4439863cf3019efe11a830973bf|-|Lua 5.3.6 interpreter, compiler and static library
+server|1.0.0|server-1.0.0.tar|122880|5f3e6e73abde91675c28e979d1328ebf4e07accb5f58ceaa73a1c90b96aaab4c|-|Static HTTP/1.1 file server with a configuration file
+ssh|1.0.0|ssh-1.0.0.tar|481280|93a4683782f312763dbe3ff0d5494028831207aaf92a55f24fc09e8a0efa93d6|-|SSH-2 client with password and public key authentication
+term-games|1.0.0|term-games-1.0.0.tar|245760|78ae506075bf0459adc085e0a331c412bbf4eaf4cd6952968d7406b22df84547|-|20 fullscreen terminal games with a menu, scores and high scores
+zepto|1.0.0|zepto-1.0.0.tar|133120|abf917c732db2d4010bb0104b48d7ccf8281134cb01acf9e699d1c7fdbc7b9e6|-|Fullscreen text editor with configurable syntax highlighting for C, ASM, Lua and Basic
