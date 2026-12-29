@@ -28,7 +28,10 @@ installs it. A checksum mismatch installs nothing.
 
 - `index.txt` - package index, one line per package:
   `name|version|file|size|sha256|depends|description`
-- `packages/<name>-<version>.tar` - uncompressed ustar packages
+- `packages/<name>-<version>.tar.b64` - uncompressed ustar packages, base64-encoded
+  in git; the Pages workflow decodes them so the site serves real `.tar` files at
+  `packages/<name>-<version>.tar` and verifies every SHA-256 against `index.txt`
+  before deploying
 - `source/<name>/` - package sources and `build.sh` used to build each package
 - `index.html` - human-readable page for the GitHub Pages site
 
