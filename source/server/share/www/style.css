@@ -1,0 +1,21 @@
+body {
+  font-family: sans-serif;
+  margin: 3rem auto;
+  max-width: 42rem;
+  padding: 0 1rem;
+  color: #1c2733;
+  background: #f4f7fa;
+}
+
+main {
+  background: #ffffff;
+  border: 1px solid #d5dee7;
+  border-radius: 0.5rem;
+  padding: 2rem;
+}
+
+code {
+  background: #edf2f7;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.25rem;
+}

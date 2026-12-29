@@ -1,0 +1,4 @@
+name=server
+version=1.0.0
+description=Static HTTP/1.1 file server with a configuration file
+depends=-

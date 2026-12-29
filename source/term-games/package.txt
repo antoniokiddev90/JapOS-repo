@@ -1,0 +1,4 @@
+name=term-games
+version=1.0.0
+description=20 fullscreen terminal games with a menu, scores and high scores
+depends=-

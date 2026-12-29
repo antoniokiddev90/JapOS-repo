@@ -1,0 +1,4 @@
+name=zepto
+version=1.0.0
+description=Fullscreen text editor with configurable syntax highlighting for C, ASM, Lua and Basic
+depends=-

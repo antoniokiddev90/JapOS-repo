@@ -1,0 +1,4 @@
+name=ssh
+version=1.0.0
+description=SSH-2 client with password and public key authentication
+depends=-
