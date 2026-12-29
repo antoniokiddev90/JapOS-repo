@@ -1,0 +1,11 @@
+10 DIM F(20)
+20 F(0) = 0
+30 F(1) = 1
+40 FOR I = 2 TO 20
+50 F(I) = F(I - 1) + F(I - 2)
+60 NEXT I
+70 FOR I = 0 TO 20
+80 PRINT F(I); " ";
+90 NEXT I
+100 PRINT
+110 PRINT "F(20) = "; F(20)

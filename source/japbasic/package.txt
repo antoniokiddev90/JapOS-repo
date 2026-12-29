@@ -1,0 +1,4 @@
+name=japbasic
+version=1.0.0
+description=Simple BASIC interpreter with interactive mode and examples
+depends=-
