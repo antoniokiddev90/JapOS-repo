@@ -1,0 +1,4 @@
+name=driver-base
+version=1.0.0
+description=30 loadable .jmod hardware drivers for JapOS (network, disk, filesystem, display, keyboard, pci, custom)
+depends=-
