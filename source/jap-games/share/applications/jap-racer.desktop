@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Jap Racer 3D
+Comment=TinyGL circuit racing against 5 rivals
+Exec=/usr/bin/jap-racer
+Icon=/usr/share/jap-games/icons/jap-racer.png
+Type=Application
+Categories=Game;ArcadeGame;

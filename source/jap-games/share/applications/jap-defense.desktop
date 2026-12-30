@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Jap Defense
+Comment=Tower defense with 10 waves and upgrades
+Exec=/usr/bin/jap-defense
+Icon=/usr/share/jap-games/icons/jap-defense.png
+Type=Application
+Categories=Game;StrategyGame;

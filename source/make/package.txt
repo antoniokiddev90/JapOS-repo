@@ -1,0 +1,4 @@
+name=make
+version=4.4.1
+description=GNU Make 4.4.1 build automation tool
+depends=-

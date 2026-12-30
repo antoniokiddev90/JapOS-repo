@@ -1,0 +1,4 @@
+name=jap-games
+version=1.0.0
+description=Jap Games: platformer, TinyGL 3D racer, tower defense and village RPG with launcher
+depends=-

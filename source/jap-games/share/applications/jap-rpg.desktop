@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Jap Quest
+Comment=Village RPG with quests, crystals and slimes
+Exec=/usr/bin/jap-rpg
+Icon=/usr/share/jap-games/icons/jap-rpg.png
+Type=Application
+Categories=Game;RolePlaying;

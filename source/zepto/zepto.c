@@ -10,10 +10,12 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
 #include <termios.h>
 #include <unistd.h>
 
-#define ZEPTO_VERSION "1.0.0"
+#define ZEPTO_VERSION "1.1.0"
 #define MAX_LANGS 64
 #define MAX_UNDO 128
 
@@ -32,6 +34,10 @@ enum {
     KEY_CTRL_LEFT,
     KEY_CTRL_RIGHT,
     KEY_F1,
+    KEY_F2,
+    KEY_F5,
+    KEY_F6,
+    KEY_F8,
     KEY_EOF
 };
 
@@ -42,6 +48,7 @@ enum PromptMode {
     PROMPT_REPLACE_WITH,
     PROMPT_SAVE_AS,
     PROMPT_OPEN,
+    PROMPT_OPEN_PROJECT,
     PROMPT_GOTO,
     PROMPT_CONFIRM_QUIT
 };
@@ -709,6 +716,506 @@ static int save_file(void) {
     return 0;
 }
 
+enum Focus {
+    FOCUS_EDITOR,
+    FOCUS_FILES,
+    FOCUS_OUTPUT
+};
+
+typedef struct {
+    char file[512];
+    int line;
+    int col;
+    char message[256];
+    int output_index;
+} BuildError;
+
+static char project_dir[512];
+static char build_dir[512];
+static char **project_files;
+static int project_file_count;
+static int project_file_capacity;
+static int project_selected;
+static int project_scroll;
+static char **output_lines;
+static int output_count;
+static int output_capacity;
+static int output_selected;
+static int output_scroll;
+static int output_exit_code;
+static int output_visible;
+static BuildError *build_errors;
+static int build_error_count;
+static int build_error_capacity;
+static int next_error_index;
+static enum Focus focus_mode = FOCUS_EDITOR;
+static int sidebar_visible;
+static int interactive_mode;
+
+static void clamp_cursor(void);
+static void draw_screen(void);
+static int load_file(const char *path);
+static int save_file(void);
+
+static int is_directory_path(const char *path) {
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+static int file_exists(const char *path) {
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode);
+}
+
+static void path_join(char *out, size_t size, const char *dir, const char *name) {
+    if (!dir[0] || strcmp(dir, ".") == 0) {
+        snprintf(out, size, "%s", name);
+    } else if (dir[strlen(dir) - 1] == '/') {
+        snprintf(out, size, "%s%s", dir, name);
+    } else {
+        snprintf(out, size, "%s/%s", dir, name);
+    }
+}
+
+static void dirname_of(const char *path, char *out, size_t size) {
+    const char *slash = strrchr(path, '/');
+    if (!slash) {
+        snprintf(out, size, ".");
+    } else if (slash == path) {
+        snprintf(out, size, "/");
+    } else {
+        size_t len = (size_t)(slash - path);
+        if (len >= size) len = size - 1;
+        memcpy(out, path, len);
+        out[len] = 0;
+    }
+}
+
+static const char *basename_of(const char *path) {
+    const char *slash = strrchr(path, '/');
+    return slash ? slash + 1 : path;
+}
+
+static int string_compare(const void *a, const void *b) {
+    return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+static void project_add_file(const char *rel) {
+    if (project_file_count >= 512) return;
+    if (project_file_count >= project_file_capacity) {
+        project_file_capacity = project_file_capacity ? project_file_capacity * 2 : 64;
+        project_files = xrealloc(project_files,
+                                 sizeof(char *) * (size_t)project_file_capacity);
+    }
+    project_files[project_file_count++] = xstrdup(rel);
+}
+
+static void scan_project(const char *rel, int depth) {
+    char dir_path[1024];
+    if (rel[0]) path_join(dir_path, sizeof(dir_path), project_dir, rel);
+    else snprintf(dir_path, sizeof(dir_path), "%s", project_dir);
+    DIR *dir = opendir(dir_path);
+    if (!dir) return;
+    char **names = NULL;
+    int count = 0;
+    int capacity = 0;
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (entry->d_name[0] == '.') continue;
+        if (count >= capacity) {
+            capacity = capacity ? capacity * 2 : 32;
+            names = xrealloc(names, sizeof(char *) * (size_t)capacity);
+        }
+        names[count++] = xstrdup(entry->d_name);
+    }
+    closedir(dir);
+    qsort(names, (size_t)count, sizeof(char *), string_compare);
+    for (int i = 0; i < count; i++) {
+        char child_rel[1024];
+        if (rel[0]) path_join(child_rel, sizeof(child_rel), rel, names[i]);
+        else snprintf(child_rel, sizeof(child_rel), "%s", names[i]);
+        char child_path[1024];
+        path_join(child_path, sizeof(child_path), project_dir, child_rel);
+        struct stat st;
+        if (stat(child_path, &st) == 0) {
+            if (S_ISDIR(st.st_mode)) {
+                if (depth < 6) scan_project(child_rel, depth + 1);
+            } else if (S_ISREG(st.st_mode)) {
+                project_add_file(child_rel);
+            }
+        }
+        free(names[i]);
+    }
+    free(names);
+}
+
+static void select_project_file_for_current(void) {
+    if (!project_dir[0] || !filename[0]) return;
+    size_t dir_len = strlen(project_dir);
+    const char *rel = NULL;
+    if (strncmp(filename, project_dir, dir_len) == 0 && filename[dir_len] == '/')
+        rel = filename + dir_len + 1;
+    else if (strchr(filename, '/') == NULL)
+        rel = filename;
+    if (!rel) return;
+    for (int i = 0; i < project_file_count; i++) {
+        if (strcmp(project_files[i], rel) == 0) {
+            project_selected = i;
+            return;
+        }
+    }
+}
+
+static void refresh_project(void) {
+    char selected_name[512] = "";
+    if (project_selected >= 0 && project_selected < project_file_count)
+        snprintf(selected_name, sizeof(selected_name), "%s",
+                 project_files[project_selected]);
+    for (int i = 0; i < project_file_count; i++) free(project_files[i]);
+    project_file_count = 0;
+    if (project_dir[0]) scan_project("", 0);
+    project_selected = 0;
+    if (selected_name[0]) {
+        for (int i = 0; i < project_file_count; i++) {
+            if (strcmp(project_files[i], selected_name) == 0) {
+                project_selected = i;
+                break;
+            }
+        }
+    }
+    if (project_selected >= project_file_count)
+        project_selected = project_file_count > 0 ? project_file_count - 1 : 0;
+    select_project_file_for_current();
+}
+
+static int has_makefile(const char *dir) {
+    char path[1024];
+    path_join(path, sizeof(path), dir, "Makefile");
+    if (file_exists(path)) return 1;
+    path_join(path, sizeof(path), dir, "makefile");
+    return file_exists(path);
+}
+
+static int open_project(const char *dir, int open_first) {
+    if (!is_directory_path(dir)) {
+        snprintf(status_message, sizeof(status_message),
+                 "Not a directory: %s", dir);
+        return -1;
+    }
+    snprintf(project_dir, sizeof(project_dir), "%s", dir);
+    size_t len = strlen(project_dir);
+    while (len > 1 && project_dir[len - 1] == '/') project_dir[--len] = 0;
+    sidebar_visible = 1;
+    refresh_project();
+    if (open_first && project_file_count > 0) {
+        int choice = 0;
+        for (int i = 0; i < project_file_count; i++) {
+            if (strcmp(basename_of(project_files[i]), "main.c") == 0) {
+                choice = i;
+                break;
+            }
+        }
+        if (strcmp(basename_of(project_files[choice]), "main.c") != 0) {
+            for (int i = 0; i < project_file_count; i++) {
+                size_t name_len = strlen(project_files[i]);
+                if (name_len > 2 && strcmp(project_files[i] + name_len - 2, ".c") == 0) {
+                    choice = i;
+                    break;
+                }
+            }
+        }
+        char path[1024];
+        path_join(path, sizeof(path), project_dir, project_files[choice]);
+        load_file(path);
+        project_selected = choice;
+    }
+    focus_mode = FOCUS_EDITOR;
+    snprintf(status_message, sizeof(status_message),
+             "Project %s: %d files - F2 files, Ctrl+B build",
+             basename_of(project_dir), project_file_count);
+    return 0;
+}
+
+static void open_selected_project_file(void) {
+    if (project_file_count == 0) return;
+    if (modified) {
+        snprintf(status_message, sizeof(status_message),
+                 "Save first (Ctrl+S) before opening another file");
+        return;
+    }
+    char path[1024];
+    path_join(path, sizeof(path), project_dir, project_files[project_selected]);
+    load_file(path);
+    focus_mode = FOCUS_EDITOR;
+}
+
+static void clear_output(void) {
+    for (int i = 0; i < output_count; i++) free(output_lines[i]);
+    output_count = 0;
+    output_selected = 0;
+    output_scroll = 0;
+    build_error_count = 0;
+    next_error_index = 0;
+}
+
+static void add_output_line(const char *text) {
+    if (output_count >= 2000) return;
+    if (output_count >= output_capacity) {
+        output_capacity = output_capacity ? output_capacity * 2 : 64;
+        output_lines = xrealloc(output_lines,
+                                sizeof(char *) * (size_t)output_capacity);
+    }
+    output_lines[output_count++] = xstrdup(text);
+}
+
+static int parse_error_line(const char *text, BuildError *error) {
+    const char *s = text;
+    while (*s == ' ' || *s == '\t') s++;
+    for (int i = 0; s[i]; i++) {
+        if (s[i] != ':' || !isdigit((unsigned char)s[i + 1])) continue;
+        if (i == 0) return 0;
+        char *end = NULL;
+        long line = strtol(s + i + 1, &end, 10);
+        if (line <= 0 || !end || *end != ':') continue;
+        long col = 0;
+        const char *message = end + 1;
+        if (isdigit((unsigned char)message[0])) {
+            char *col_end = NULL;
+            col = strtol(message, &col_end, 10);
+            if (!col_end || *col_end != ':' || col <= 0) continue;
+            message = col_end + 1;
+        }
+        int valid = 1;
+        for (int j = 0; j < i; j++) {
+            if (s[j] == ' ' || s[j] == '\t' || s[j] == '[' || s[j] == ']' ||
+                s[j] == '*' || s[j] == '\'' || s[j] == '"')
+                valid = 0;
+        }
+        if (!valid) return 0;
+        size_t file_len = (size_t)i;
+        if (file_len >= sizeof(error->file)) file_len = sizeof(error->file) - 1;
+        memcpy(error->file, s, file_len);
+        error->file[file_len] = 0;
+        error->line = (int)line;
+        error->col = (int)col;
+        while (*message == ' ' || *message == '\t') message++;
+        snprintf(error->message, sizeof(error->message), "%s", message);
+        return 1;
+    }
+    return 0;
+}
+
+static void parse_build_errors(void) {
+    build_error_count = 0;
+    next_error_index = 0;
+    for (int i = 0; i < output_count; i++) {
+        BuildError error;
+        memset(&error, 0, sizeof(error));
+        if (!parse_error_line(output_lines[i], &error)) continue;
+        error.output_index = i;
+        if (build_error_count >= build_error_capacity) {
+            build_error_capacity = build_error_capacity ? build_error_capacity * 2 : 32;
+            build_errors = xrealloc(build_errors,
+                                    sizeof(BuildError) * (size_t)build_error_capacity);
+        }
+        build_errors[build_error_count++] = error;
+    }
+}
+
+static int run_build_command(char *const argv[], const char *cwd) {
+    clear_output();
+    char command_line[1024] = "$";
+    for (int i = 0; argv[i]; i++) {
+        size_t used = strlen(command_line);
+        snprintf(command_line + used, sizeof(command_line) - used, " %s", argv[i]);
+    }
+    add_output_line(command_line);
+    snprintf(build_dir, sizeof(build_dir), "%s", cwd);
+    int pipe_fds[2];
+    if (pipe(pipe_fds) != 0) {
+        add_output_line("zepto: cannot create pipe");
+        output_exit_code = 1;
+        output_visible = 1;
+        parse_build_errors();
+        return 1;
+    }
+    pid_t pid = fork();
+    if (pid == 0) {
+        int null_fd = open("/dev/null", O_RDONLY);
+        if (null_fd >= 0) {
+            dup2(null_fd, 0);
+            if (null_fd > 2) close(null_fd);
+        }
+        dup2(pipe_fds[1], 1);
+        dup2(pipe_fds[1], 2);
+        close(pipe_fds[0]);
+        close(pipe_fds[1]);
+        if (cwd[0] && chdir(cwd) != 0) {
+            fprintf(stderr, "zepto: cannot enter %s: %s\n", cwd, strerror(errno));
+            _exit(127);
+        }
+        execvp(argv[0], argv);
+        fprintf(stderr, "zepto: cannot run %s: %s\n", argv[0], strerror(errno));
+        _exit(127);
+    }
+    close(pipe_fds[1]);
+    if (pid < 0) {
+        close(pipe_fds[0]);
+        add_output_line("zepto: fork failed");
+        output_exit_code = 1;
+        output_visible = 1;
+        parse_build_errors();
+        return 1;
+    }
+    char *captured = NULL;
+    size_t captured_len = 0;
+    size_t captured_cap = 0;
+    char chunk[4096];
+    ssize_t count;
+    while ((count = read(pipe_fds[0], chunk, sizeof(chunk))) > 0) {
+        if (captured_len >= 1024 * 1024) continue;
+        if (captured_len + (size_t)count + 1 > captured_cap) {
+            captured_cap = (captured_len + (size_t)count + 1) * 2;
+            captured = xrealloc(captured, captured_cap);
+        }
+        memcpy(captured + captured_len, chunk, (size_t)count);
+        captured_len += (size_t)count;
+        captured[captured_len] = 0;
+    }
+    close(pipe_fds[0]);
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+    }
+    if (WIFEXITED(status)) output_exit_code = WEXITSTATUS(status);
+    else if (WIFSIGNALED(status)) output_exit_code = 128 + WTERMSIG(status);
+    else output_exit_code = 1;
+    if (captured) {
+        char *start = captured;
+        for (size_t i = 0; i <= captured_len; i++) {
+            if (i == captured_len || captured[i] == '\n') {
+                captured[i] = 0;
+                size_t line_len = strlen(start);
+                if (line_len > 0 && start[line_len - 1] == '\r')
+                    start[line_len - 1] = 0;
+                if (start[0] || i != captured_len) add_output_line(start);
+                start = captured + i + 1;
+            }
+        }
+        free(captured);
+    }
+    char summary[128];
+    snprintf(summary, sizeof(summary), "zepto: build exit %d", output_exit_code);
+    add_output_line(summary);
+    parse_build_errors();
+    output_visible = 1;
+    output_selected = build_error_count > 0 ? build_errors[0].output_index
+                                            : output_count - 1;
+    if (output_selected < 0) output_selected = 0;
+    if (project_dir[0]) refresh_project();
+    snprintf(status_message, sizeof(status_message),
+             "Build exit %d, %d parsed error%s - F8 next error, F6 output",
+             output_exit_code, build_error_count,
+             build_error_count == 1 ? "" : "s");
+    return output_exit_code;
+}
+
+static int build_current(void) {
+    if (modified && filename[0]) {
+        if (save_file() != 0) return -1;
+    }
+    if (modified) {
+        snprintf(status_message, sizeof(status_message),
+                 "Save first (Ctrl+S) before building");
+        return -1;
+    }
+    char dir[512];
+    if (project_dir[0]) snprintf(dir, sizeof(dir), "%s", project_dir);
+    else if (filename[0]) dirname_of(filename, dir, sizeof(dir));
+    else snprintf(dir, sizeof(dir), ".");
+    snprintf(status_message, sizeof(status_message), "Building...");
+    if (interactive_mode) draw_screen();
+    if (has_makefile(dir)) {
+        char *argv[] = {"make", NULL};
+        return run_build_command(argv, dir);
+    }
+    if (!filename[0]) {
+        snprintf(status_message, sizeof(status_message),
+                 "Nothing to build: open a file or project first");
+        return -1;
+    }
+    char file_dir[512];
+    dirname_of(filename, file_dir, sizeof(file_dir));
+    char stem[512];
+    snprintf(stem, sizeof(stem), "%s", basename_of(filename));
+    char *dot = strrchr(stem, '.');
+    if (dot && dot != stem) *dot = 0;
+    else snprintf(stem + strlen(stem), sizeof(stem) - strlen(stem), ".out");
+    char base[512];
+    snprintf(base, sizeof(base), "%s", basename_of(filename));
+    char *argv[] = {"cc", base, "-o", stem, NULL};
+    return run_build_command(argv, file_dir);
+}
+
+static int jump_to_error(BuildError *error) {
+    char resolved[1024];
+    if (error->file[0] == '/') {
+        snprintf(resolved, sizeof(resolved), "%s", error->file);
+    } else {
+        char candidate[1024];
+        int found = 0;
+        if (project_dir[0]) {
+            path_join(candidate, sizeof(candidate), project_dir, error->file);
+            if (file_exists(candidate)) {
+                snprintf(resolved, sizeof(resolved), "%s", candidate);
+                found = 1;
+            }
+        }
+        if (!found && build_dir[0]) {
+            path_join(candidate, sizeof(candidate), build_dir, error->file);
+            if (file_exists(candidate)) {
+                snprintf(resolved, sizeof(resolved), "%s", candidate);
+                found = 1;
+            }
+        }
+        if (!found) snprintf(resolved, sizeof(resolved), "%s", error->file);
+    }
+    if (strcmp(resolved, filename) != 0) {
+        if (modified) {
+            snprintf(status_message, sizeof(status_message),
+                     "Save first (Ctrl+S) before jumping to another file");
+            return 0;
+        }
+        load_file(resolved);
+        select_project_file_for_current();
+    }
+    cursor_row = error->line - 1;
+    cursor_col = error->col > 0 ? error->col - 1 : 0;
+    clamp_cursor();
+    focus_mode = FOCUS_EDITOR;
+    output_selected = error->output_index;
+    snprintf(status_message, sizeof(status_message), "%s:%d:%d: %s",
+             error->file, error->line, error->col, error->message);
+    return 1;
+}
+
+static void jump_next_error(void) {
+    if (build_error_count == 0) {
+        snprintf(status_message, sizeof(status_message),
+                 "No parsed build errors - Ctrl+B builds");
+        return;
+    }
+    BuildError *error = &build_errors[next_error_index % build_error_count];
+    next_error_index++;
+    jump_to_error(error);
+}
+
+static BuildError *error_for_output_line(int index) {
+    for (int i = 0; i < build_error_count; i++) {
+        if (build_errors[i].output_index == index) return &build_errors[i];
+    }
+    return NULL;
+}
+
 static void clamp_cursor(void) {
     if (cursor_row < 0) cursor_row = 0;
     if (cursor_row >= line_count) cursor_row = line_count - 1;
@@ -1190,12 +1697,22 @@ static void draw_help(int rows, int cols) {
         "Ctrl+F  find            Ctrl+R  replace all",
         "Ctrl+Z  undo            Ctrl+Y  redo",
         "Ctrl+O  open file       Ctrl+G  go to line",
+        "Ctrl+P  open project    F2      project files",
+        "Ctrl+B  build (or F5)   F6      build output",
+        "F8      next build error (jumps to file and line)",
+        "In file/output panels: arrows move, Enter opens or",
+        "jumps to the error, Esc returns to the editor.",
+        "Build runs make if a Makefile exists, else cc on",
+        "the current file. Output and errors are captured.",
         "Ctrl+A  line start      Ctrl+E  line end",
         "Ctrl+K  delete line     Ctrl+L  redraw",
         "Arrows, Home, End, PageUp, PageDown, Delete work as expected.",
         "Ctrl+Left and Ctrl+Right jump by word. Tab inserts spaces.",
         "In a prompt: Enter confirms, Esc cancels.",
         "Find is smart-case: an all-lowercase query ignores case.",
+        "",
+        "Usage: zepto [file|project-dir], zepto --build [path],",
+        "zepto --list <project-dir> lists project files.",
         "",
         "Configuration: /etc/zepto/zepto.cfg",
         "Syntax definitions: /etc/zepto/syntax/*.cfg",
@@ -1223,6 +1740,7 @@ static const char *prompt_label(void) {
         case PROMPT_REPLACE_WITH: return "Replace with: ";
         case PROMPT_SAVE_AS: return "Save as: ";
         case PROMPT_OPEN: return "Open file: ";
+        case PROMPT_OPEN_PROJECT: return "Open project directory: ";
         case PROMPT_GOTO: return "Go to line: ";
         case PROMPT_CONFIRM_QUIT: return "Unsaved changes. Quit without saving? (y/n) ";
         default: return "";
@@ -1241,11 +1759,26 @@ static void draw_status(int rows, int cols) {
     } else {
         const char *display_name = strrchr(filename, '/');
         display_name = display_name ? display_name + 1 : filename;
-        snprintf(left, sizeof(left), " zepto  %s%s  %s  %s",
+        snprintf(left, sizeof(left), " zepto  %s%s  %s%s%s  %s",
                  filename[0] ? display_name : "[untitled]",
                  modified ? " *" : "",
                  current_lang ? current_lang->name : "Text",
+                 focus_mode == FOCUS_FILES ? "  [files]" :
+                 focus_mode == FOCUS_OUTPUT ? "  [output]" : "",
+                 project_dir[0] ? "  " : "",
                  status_message);
+        if (project_dir[0]) {
+            char with_project[640];
+            snprintf(with_project, sizeof(with_project), " zepto  %s%s  %s  <%s>%s  %s",
+                     filename[0] ? display_name : "[untitled]",
+                     modified ? " *" : "",
+                     current_lang ? current_lang->name : "Text",
+                     basename_of(project_dir),
+                     focus_mode == FOCUS_FILES ? " [files]" :
+                     focus_mode == FOCUS_OUTPUT ? " [output]" : "",
+                     status_message);
+            snprintf(left, sizeof(left), "%s", with_project);
+        }
     }
     char right[96];
     snprintf(right, sizeof(right), "Ln %d/%d Col %d ",
@@ -1267,13 +1800,108 @@ static void draw_status(int rows, int cols) {
     }
 }
 
+static void draw_sidebar(int text_rows, int width) {
+    int visible = text_rows - 1;
+    if (visible < 1) visible = 1;
+    if (project_selected < project_scroll) project_scroll = project_selected;
+    if (project_selected >= project_scroll + visible)
+        project_scroll = project_selected - visible + 1;
+    if (project_scroll < 0) project_scroll = 0;
+    for (int screen_row = 0; screen_row < text_rows; screen_row++) {
+        printf("\033[%d;1H", screen_row + 1);
+        if (screen_row == 0) {
+            char header[600];
+            snprintf(header, sizeof(header), " Project: %s",
+                     basename_of(project_dir));
+            printf("\033[%sm", focus_mode == FOCUS_FILES ? "1;7" : "1");
+            int len = (int)strlen(header);
+            if (len > width - 1) len = width - 1;
+            fwrite(header, 1, (size_t)len, stdout);
+            for (int i = len; i < width - 1; i++) putchar(' ');
+            printf("\033[0m|");
+            continue;
+        }
+        int index = project_scroll + screen_row - 1;
+        if (index < project_file_count) {
+            const char *name = project_files[index];
+            int selected = index == project_selected;
+            if (selected) printf("\033[7m");
+            putchar(selected ? '>' : ' ');
+            int len = (int)strlen(name);
+            if (len > width - 2) len = width - 2;
+            fwrite(name, 1, (size_t)len, stdout);
+            for (int i = len + 1; i < width - 1; i++) putchar(' ');
+            if (selected) printf("\033[0m");
+        } else {
+            for (int i = 0; i < width - 1; i++) putchar(' ');
+        }
+        putchar('|');
+    }
+}
+
+static void draw_output_panel(int first_row, int height, int cols) {
+    int visible = height - 1;
+    if (visible < 1) visible = 1;
+    if (output_selected < output_scroll) output_scroll = output_selected;
+    if (output_selected >= output_scroll + visible)
+        output_scroll = output_selected - visible + 1;
+    if (output_scroll < 0) output_scroll = 0;
+    for (int i = 0; i < height; i++) {
+        printf("\033[%d;1H\033[K", first_row + i + 1);
+        if (i == 0) {
+            char header[256];
+            snprintf(header, sizeof(header),
+                     " Output (exit %d, %d error%s)%s",
+                     output_exit_code, build_error_count,
+                     build_error_count == 1 ? "" : "s",
+                     focus_mode == FOCUS_OUTPUT
+                         ? " - Enter jumps to error, Esc editor"
+                         : " - F6 focus, F8 next error");
+            printf("\033[%sm", focus_mode == FOCUS_OUTPUT ? "1;7" : "1");
+            int len = (int)strlen(header);
+            if (len > cols) len = cols;
+            fwrite(header, 1, (size_t)len, stdout);
+            printf("\033[0m");
+            continue;
+        }
+        int index = output_scroll + i - 1;
+        if (index >= output_count) continue;
+        int selected = index == output_selected;
+        int is_error = error_for_output_line(index) != NULL;
+        if (selected && focus_mode == FOCUS_OUTPUT) printf("\033[7m");
+        else if (is_error) printf("\033[31m");
+        putchar(selected ? '>' : ' ');
+        const char *text = output_lines[index];
+        int len = (int)strlen(text);
+        if (len > cols - 1) len = cols - 1;
+        for (int j = 0; j < len; j++) {
+            unsigned char c = (unsigned char)text[j];
+            putchar(c == '\t' || c < 32 || c == 127 ? ' ' : c);
+        }
+        printf("\033[0m");
+    }
+}
+
 static void draw_screen(void) {
     int rows;
     int cols;
     terminal_size(&rows, &cols);
-    int text_rows = rows - 1;
+    int output_height = 0;
+    if (output_visible && rows >= 12) {
+        output_height = rows / 4;
+        if (output_height < 4) output_height = 4;
+        if (output_height > 10) output_height = 10;
+    }
+    int sidebar_width = 0;
+    if (sidebar_visible && project_dir[0] && cols >= 56) {
+        sidebar_width = cols / 4;
+        if (sidebar_width < 18) sidebar_width = 18;
+        if (sidebar_width > 28) sidebar_width = 28;
+    }
+    int text_rows = rows - 1 - output_height;
+    if (text_rows < 1) text_rows = 1;
     int gutter = gutter_width();
-    int text_cols = cols - gutter;
+    int text_cols = cols - sidebar_width - gutter;
     if (text_cols < 1) text_cols = 1;
     if (cursor_row < row_offset) row_offset = cursor_row;
     if (cursor_row >= row_offset + text_rows)
@@ -1294,9 +1922,10 @@ static void draw_screen(void) {
     int block = -1;
     for (int row = 0; row < row_offset && row < line_count; row++)
         block = tokenize_line(row, block, NULL);
+    if (sidebar_width > 0) draw_sidebar(text_rows, sidebar_width);
     for (int screen_row = 0; screen_row < text_rows; screen_row++) {
         int row = row_offset + screen_row;
-        printf("\033[%d;1H\033[K", screen_row + 1);
+        printf("\033[%d;%dH\033[K", screen_row + 1, sidebar_width + 1);
         if (row >= line_count) {
             if (gutter > 0) printf("\033[%sm%*s\033[0m", color_line_number,
                                    gutter - 1, "~");
@@ -1340,10 +1969,18 @@ static void draw_screen(void) {
         if (active_color) out_text("\033[0m");
         free(colors);
     }
+    if (output_height > 0) draw_output_panel(text_rows, output_height, cols);
     draw_status(rows, cols);
     if (prompt_mode == PROMPT_NONE || prompt_mode == PROMPT_CONFIRM_QUIT) {
-        printf("\033[%d;%dH", cursor_row - row_offset + 1,
-               gutter + cursor_visual - col_offset + 1);
+        if (focus_mode == FOCUS_FILES && sidebar_width > 0) {
+            printf("\033[%d;2H", project_selected - project_scroll + 2);
+        } else if (focus_mode == FOCUS_OUTPUT && output_height > 0) {
+            printf("\033[%d;2H",
+                   text_rows + output_selected - output_scroll + 2);
+        } else {
+            printf("\033[%d;%dH", cursor_row - row_offset + 1,
+                   sidebar_width + gutter + cursor_visual - col_offset + 1);
+        }
     }
     fflush(stdout);
 }
@@ -1424,6 +2061,9 @@ static int read_key(void) {
             case 'H': return KEY_HOME;
             case 'F': return KEY_END;
             case 'P': return KEY_F1;
+            case 'Q': return KEY_F2;
+            case 'R': return KEY_NONE;
+            case 'S': return KEY_NONE;
             default: return KEY_NONE;
         }
     }
@@ -1462,6 +2102,10 @@ static int read_key(void) {
                 case 5: return KEY_PAGE_UP;
                 case 6: return KEY_PAGE_DOWN;
                 case 11: return KEY_F1;
+                case 12: return KEY_F2;
+                case 15: return KEY_F5;
+                case 17: return KEY_F6;
+                case 19: return KEY_F8;
                 default: return KEY_NONE;
             }
         default: return KEY_NONE;
@@ -1519,7 +2163,14 @@ static void prompt_confirm(void) {
             }
             break;
         case PROMPT_OPEN:
-            if (value[0]) load_file(value);
+            if (value[0] && is_directory_path(value)) open_project(value, 1);
+            else if (value[0]) {
+                load_file(value);
+                select_project_file_for_current();
+            }
+            break;
+        case PROMPT_OPEN_PROJECT:
+            if (value[0]) open_project(value, 1);
             break;
         case PROMPT_GOTO: {
             int target = atoi(value);
@@ -1625,6 +2276,126 @@ static void smart_home(void) {
     cursor_col = cursor_col == indent ? 0 : indent;
 }
 
+
+static int handle_panel_key(int key) {
+    int rows;
+    int cols;
+    terminal_size(&rows, &cols);
+    int page = rows / 2;
+    if (page < 1) page = 1;
+    if (key == KEY_EOF) {
+        quit_requested = 1;
+        return 1;
+    }
+    if (key == 17 || key == 3) {
+        request_quit();
+        return 1;
+    }
+    if (key == 2 || key == KEY_F5) {
+        build_current();
+        return 1;
+    }
+    if (key == KEY_F8) {
+        jump_next_error();
+        return 1;
+    }
+    if (key == 31 || key == KEY_F1) {
+        show_help = 1;
+        return 1;
+    }
+    if (focus_mode == FOCUS_FILES) {
+        switch (key) {
+            case KEY_ESC:
+            case KEY_F2:
+                focus_mode = FOCUS_EDITOR;
+                break;
+            case KEY_F6:
+                if (output_count > 0) {
+                    output_visible = 1;
+                    focus_mode = FOCUS_OUTPUT;
+                }
+                break;
+            case KEY_UP:
+                if (project_selected > 0) project_selected--;
+                break;
+            case KEY_DOWN:
+                if (project_selected + 1 < project_file_count) project_selected++;
+                break;
+            case KEY_PAGE_UP:
+                project_selected -= page;
+                if (project_selected < 0) project_selected = 0;
+                break;
+            case KEY_PAGE_DOWN:
+                project_selected += page;
+                if (project_selected >= project_file_count)
+                    project_selected = project_file_count > 0
+                                           ? project_file_count - 1 : 0;
+                break;
+            case KEY_HOME:
+                project_selected = 0;
+                break;
+            case KEY_END:
+                project_selected = project_file_count > 0
+                                       ? project_file_count - 1 : 0;
+                break;
+            case '\r':
+            case '\n':
+                open_selected_project_file();
+                break;
+            default:
+                break;
+        }
+        return 1;
+    }
+    if (focus_mode == FOCUS_OUTPUT) {
+        switch (key) {
+            case KEY_ESC:
+            case KEY_F6:
+                focus_mode = FOCUS_EDITOR;
+                break;
+            case KEY_F2:
+                if (project_dir[0]) {
+                    sidebar_visible = 1;
+                    focus_mode = FOCUS_FILES;
+                }
+                break;
+            case KEY_UP:
+                if (output_selected > 0) output_selected--;
+                break;
+            case KEY_DOWN:
+                if (output_selected + 1 < output_count) output_selected++;
+                break;
+            case KEY_PAGE_UP:
+                output_selected -= page;
+                if (output_selected < 0) output_selected = 0;
+                break;
+            case KEY_PAGE_DOWN:
+                output_selected += page;
+                if (output_selected >= output_count)
+                    output_selected = output_count > 0 ? output_count - 1 : 0;
+                break;
+            case KEY_HOME:
+                output_selected = 0;
+                break;
+            case KEY_END:
+                output_selected = output_count > 0 ? output_count - 1 : 0;
+                break;
+            case '\r':
+            case '\n': {
+                BuildError *error = error_for_output_line(output_selected);
+                if (error) jump_to_error(error);
+                else snprintf(status_message, sizeof(status_message),
+                              "That output line has no file:line location");
+                break;
+            }
+            default:
+                break;
+        }
+        return 1;
+    }
+    return 0;
+}
+
 static void handle_key(int key) {
     int rows;
     int cols;
@@ -1668,6 +2439,49 @@ static void handle_key(int key) {
             break;
         case 7:
             start_prompt(PROMPT_GOTO, "");
+            break;
+        case 2:
+        case KEY_F5:
+            build_current();
+            break;
+        case 16:
+            if (modified) {
+                snprintf(status_message, sizeof(status_message),
+                         "Save first (Ctrl+S) before opening a project");
+            } else {
+                start_prompt(PROMPT_OPEN_PROJECT, project_dir);
+            }
+            break;
+        case KEY_F2:
+            if (project_dir[0] && cols < 56) {
+                snprintf(status_message, sizeof(status_message),
+                         "Terminal too narrow for the file list");
+            } else if (project_dir[0]) {
+                sidebar_visible = 1;
+                refresh_project();
+                focus_mode = FOCUS_FILES;
+                snprintf(status_message, sizeof(status_message),
+                         "Project files - Enter opens, Esc editor");
+            } else if (modified) {
+                snprintf(status_message, sizeof(status_message),
+                         "Save first (Ctrl+S) before opening a project");
+            } else {
+                start_prompt(PROMPT_OPEN_PROJECT, "");
+            }
+            break;
+        case KEY_F6:
+            if (output_count > 0) {
+                output_visible = 1;
+                focus_mode = FOCUS_OUTPUT;
+                snprintf(status_message, sizeof(status_message),
+                         "Build output - Enter jumps to error, Esc editor");
+            } else {
+                snprintf(status_message, sizeof(status_message),
+                         "No build output yet - Ctrl+B builds");
+            }
+            break;
+        case KEY_F8:
+            jump_next_error();
             break;
         case 1:
             smart_home();
@@ -1752,15 +2566,23 @@ static void handle_key(int key) {
 
 static void print_usage(FILE *out) {
     fprintf(out,
-        "zepto %s - a small fullscreen text editor for JapOS\n"
-        "usage: zepto [file]\n"
+        "zepto %s - a small fullscreen text editor and light IDE for JapOS\n"
+        "usage: zepto [file|project-dir]\n"
+        "       zepto --build [file|project-dir]\n"
+        "       zepto --list <project-dir>\n"
         "       zepto --help\n"
         "       zepto --version\n"
         "\n"
         "Keys: Ctrl+S save, Ctrl+Q quit, Ctrl+F find, Ctrl+R replace all,\n"
         "Ctrl+Z undo, Ctrl+Y redo, Ctrl+O open, Ctrl+G go to line,\n"
         "Ctrl+A line start, Ctrl+E line end, Ctrl+K delete line,\n"
-        "F1 or Ctrl+/ help, arrows/Home/End/PageUp/PageDown/Delete.\n"
+        "Ctrl+P open project, F2 project files, Ctrl+B or F5 build,\n"
+        "F6 build output, F8 next build error, F1 or Ctrl+/ help,\n"
+        "arrows/Home/End/PageUp/PageDown/Delete. In the file and\n"
+        "output panels Enter opens a file or jumps to the error\n"
+        "location and Esc returns to the editor. Build runs make\n"
+        "when a Makefile exists, otherwise cc on the current file.\n"
+        "--build and --list are non-interactive modes for scripts.\n"
         "\n"
         "Configuration: /etc/zepto/zepto.cfg\n"
         "Syntax definitions: /etc/zepto/syntax/*.cfg\n"
@@ -1768,8 +2590,64 @@ static void print_usage(FILE *out) {
         ZEPTO_VERSION);
 }
 
+static int run_list_mode(const char *dir) {
+    if (open_project(dir, 0) != 0) {
+        fprintf(stderr, "zepto: %s\n", status_message);
+        return 1;
+    }
+    for (int i = 0; i < project_file_count; i++)
+        printf("%s\n", project_files[i]);
+    return 0;
+}
+
+static int run_build_mode(const char *path) {
+    if (path && is_directory_path(path)) {
+        if (open_project(path, 0) != 0) {
+            fprintf(stderr, "zepto: %s\n", status_message);
+            return 1;
+        }
+        if (!has_makefile(project_dir)) {
+            for (int i = 0; i < project_file_count; i++) {
+                size_t len = strlen(project_files[i]);
+                if (len > 2 && strcmp(project_files[i] + len - 2, ".c") == 0) {
+                    char full[1024];
+                    path_join(full, sizeof(full), project_dir, project_files[i]);
+                    snprintf(filename, sizeof(filename), "%s", full);
+                    break;
+                }
+            }
+        }
+    } else if (path) {
+        snprintf(filename, sizeof(filename), "%s", path);
+        char dir[512];
+        dirname_of(path, dir, sizeof(dir));
+        if (has_makefile(dir)) {
+            snprintf(project_dir, sizeof(project_dir), "%s", dir);
+            refresh_project();
+        }
+    } else {
+        char cwd[512];
+        if (getcwd(cwd, sizeof(cwd)) && is_directory_path(cwd))
+            open_project(cwd, 0);
+    }
+    int result = build_current();
+    for (int i = 0; i < output_count; i++) printf("%s\n", output_lines[i]);
+    printf("zepto: %d parsed error%s\n", build_error_count,
+           build_error_count == 1 ? "" : "s");
+    for (int i = 0; i < build_error_count; i++) {
+        printf("zepto: error %s:%d:%d: %s\n", build_errors[i].file,
+               build_errors[i].line, build_errors[i].col,
+               build_errors[i].message);
+    }
+    if (result < 0) {
+        fprintf(stderr, "zepto: %s\n", status_message);
+        return 1;
+    }
+    return result > 125 ? 125 : result;
+}
+
 int main(int argc, char **argv) {
-    if (argc > 2) {
+    if (argc > 3) {
         print_usage(stderr);
         return 1;
     }
@@ -1786,14 +2664,40 @@ int main(int argc, char **argv) {
     load_config();
     load_languages();
     insert_line_at(0, "");
-    if (argc == 2) {
+    if (argc >= 2 && strcmp(argv[1], "--list") == 0) {
+        if (argc != 3) {
+            print_usage(stderr);
+            return 1;
+        }
+        return run_list_mode(argv[2]);
+    }
+    if (argc >= 2 && strcmp(argv[1], "--build") == 0) {
+        return run_build_mode(argc == 3 ? argv[2] : NULL);
+    }
+    if (argc == 3) {
+        print_usage(stderr);
+        return 1;
+    }
+    if (argc == 2 && is_directory_path(argv[1])) {
+        open_project(argv[1], 1);
+    } else if (argc == 2) {
         load_file(argv[1]);
+        char dir[512];
+        dirname_of(argv[1], dir, sizeof(dir));
+        if (has_makefile(dir)) {
+            snprintf(project_dir, sizeof(project_dir), "%s", dir);
+            refresh_project();
+            snprintf(status_message, sizeof(status_message),
+                     "Project %s - F2 files, Ctrl+B build",
+                     basename_of(project_dir));
+        }
     } else {
         filename[0] = 0;
         snprintf(status_message, sizeof(status_message),
                  "New buffer - Ctrl+S saves, F1 shows help");
         detect_language();
     }
+    interactive_mode = 1;
     enter_raw_mode();
     while (!quit_requested) {
         draw_screen();
@@ -1809,6 +2713,8 @@ int main(int argc, char **argv) {
                 continue;
             }
             handle_prompt_key(key);
+        } else if (focus_mode != FOCUS_EDITOR) {
+            handle_panel_key(key);
         } else {
             handle_key(key);
         }

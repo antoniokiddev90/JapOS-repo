@@ -1,0 +1,4 @@
+name=git
+version=2.56.1
+description=Git 2.56.1 distributed version control system
+depends=zlib

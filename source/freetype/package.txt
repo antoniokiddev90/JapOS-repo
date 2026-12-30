@@ -1,0 +1,4 @@
+name=freetype
+version=2.15.0
+description=FreeType 2.15.0 font rendering library with headers
+depends=-

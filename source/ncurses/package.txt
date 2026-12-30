@@ -1,0 +1,4 @@
+name=ncurses
+version=6.6
+description=ncurses 6.6 terminal UI libraries with headers and terminfo entries
+depends=-

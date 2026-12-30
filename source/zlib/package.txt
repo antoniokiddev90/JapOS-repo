@@ -1,0 +1,4 @@
+name=zlib
+version=1.4
+description=zlib 1.4 compression library with libz.a, headers and minigzip
+depends=-

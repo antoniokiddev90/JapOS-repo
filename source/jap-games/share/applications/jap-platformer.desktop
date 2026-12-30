@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Jap Jump
+Comment=Platformer with 3 levels, coins and enemies
+Exec=/usr/bin/jap-platformer
+Icon=/usr/share/jap-games/icons/jap-platformer.png
+Type=Application
+Categories=Game;ArcadeGame;

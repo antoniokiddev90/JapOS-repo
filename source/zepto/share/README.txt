@@ -1,10 +1,18 @@
-zepto 1.0.0
+zepto 1.1.0
 ===========
 
-zepto is a small fullscreen text editor for JapOS, written from
-scratch. Run it as:
+zepto is a small fullscreen text editor and light IDE for JapOS,
+written from scratch. Run it as:
 
-    zepto [file]
+    zepto [file|project-dir]
+    zepto --build [file|project-dir]
+    zepto --list <project-dir>
+
+A directory argument opens that project: the file list appears on
+the left and the first source file (main.c if present) is opened.
+--build and --list are non-interactive modes for scripts; --build
+prints the captured build output, the parsed errors and exits with
+the build's exit code.
 
 Without a file it opens an untitled buffer; Ctrl+S then asks for a
 file name. A file that does not exist yet is created on save.
@@ -26,10 +34,24 @@ Keys
     Ctrl+E        end of line
     Ctrl+K        delete the current line
     Ctrl+L        redraw
+    Ctrl+P        open a project directory
+    F2            focus the project file list
+    Ctrl+B, F5    build: make if a Makefile exists in the
+                  project, otherwise cc on the current file
+                  (a modified buffer is saved first)
+    F6            focus the build output panel
+    F8            jump to the next parsed build error
     F1, Ctrl+/    help screen
     Arrows, Home, End, PageUp, PageDown, Delete, Backspace and
     Ctrl+Left / Ctrl+Right (word jumps) work as expected.
     Tab inserts spaces up to the next tab stop.
+
+In the file list and output panels the arrow keys move, Enter
+opens the selected file or jumps to the selected error location
+(file:line or file:line:column, as printed by cc and make), and
+Esc returns to the editor. Build output (stdout and stderr) is
+captured in the bottom panel; error lines are shown in red.
+Building is synchronous: the editor waits for make/cc to finish.
 
 Find and replace are smart-case: an all-lowercase query matches
 ignoring case, a query with an uppercase letter matches exactly.

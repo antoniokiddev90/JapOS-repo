@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Jap Games
+Comment=Platformer, 3D racer, tower defense and RPG
+Exec=/usr/bin/jap-games
+Icon=/usr/share/jap-games/icons/jap-games.png
+Type=Application
+Categories=Game;

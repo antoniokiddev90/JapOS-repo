@@ -1,0 +1,4 @@
+name=jap-sdk
+version=1.5.0
+description=JapOS SDK: jap-lua interpreter with desktop API, jap-new templates and Lua/C examples
+depends=lua-5.3

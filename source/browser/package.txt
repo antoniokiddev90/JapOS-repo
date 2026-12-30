@@ -1,0 +1,4 @@
+name=browser
+version=1.5.0
+description=JapOS web browser with QuickJS JavaScript, HTML/CSS, tabs, bookmarks and downloads
+depends=-

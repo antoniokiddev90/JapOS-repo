@@ -1,0 +1,4 @@
+name=libpng
+version=1.6.59
+description=libpng 1.6.59 PNG image library with headers
+depends=zlib
