@@ -2,39 +2,66 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>JapOS package repository</title>
+<title>JapOS 1.5 package repository</title>
 <style>
-body { font-family: sans-serif; margin: 2em auto; max-width: 46em; padding: 0 1em; line-height: 1.5; }
+body { font-family: sans-serif; margin: 2em auto; max-width: 56em; padding: 0 1em; line-height: 1.5; }
 code { background: #f0f0f0; padding: 0.1em 0.3em; }
 pre { background: #f0f0f0; padding: 1em; overflow-x: auto; }
 table { border-collapse: collapse; }
-td, th { border: 1px solid #ccc; padding: 0.3em 0.6em; text-align: left; }
+td, th { border: 1px solid #ccc; padding: 0.3em 0.6em; text-align: left; vertical-align: top; }
 </style>
 </head>
 <body>
-<h1>JapOS package repository</h1>
+<h1>JapOS 1.5 package repository</h1>
 <p>Packages for the <code>pkg</code> package manager of
-<a href="https://github.com/antoniokiddev90/JapOS">JapOS</a>, served as
-uncompressed <code>.tar</code> files with SHA-256 checksums in the index.</p>
+<a href="https://github.com/antoniokiddev90/JapOS">JapOS 1.5</a>, served as
+uncompressed <code>.tar</code> files with SHA-256 checksums in the index.
+<code>pkg</code> verifies size and SHA-256 before installing anything; a
+checksum mismatch installs nothing.</p>
+<p>New to JapOS? Read the
+<a href="https://github.com/antoniokiddev90/JapOS/tree/main/docs/handbook">JapOS
+Handbook</a> — installation, live session, desktop, browser, packages,
+drivers, development and honest limits. The same handbook ships inside the
+system at <code>/usr/share/doc/handbook/</code>.</p>
 <pre>pkg update
 pkg list
-pkg install lua-5.3 japbasic zepto ssh server term-games tinygl sdl2-lib driver-base</pre>
-<p>Machine-readable index: <a href="index.txt">index.txt</a></p>
+pkg install browser jap-games jap-sdk zepto</pre>
+<p>The <code>browser</code> package opens on <strong>JapSearch</strong>, the
+local start page shipped in the base system at
+<code>/usr/share/browser/japsearch.html</code>, so it loads with no network;
+its search form sends the query to English Wikipedia, and bookmarks and
+history live on the built-in <code>about:home</code> page.</p>
+<p>Machine-readable index: <a href="index.txt">index.txt</a> (20 packages)</p>
 <table>
-<tr><th>Package</th><th>Version</th><th>Description</th></tr>
-<tr><td><a href="packages/driver-base-1.0.0.tar.b64.00">driver-base</a></td><td>1.0.0</td><td>30 loadable .jmod hardware drivers for JapOS (network, disk, filesystem, display, keyboard, pci, custom), installing to /usr/lib/modules (MIT)</td></tr>
-<tr><td><a href="packages/hello-1.0.0.tar.b64">hello</a></td><td>1.0.0</td><td>Hello world test package for the JapOS pkg manager</td></tr>
-<tr><td><a href="packages/japbasic-1.0.0.tar.b64">japbasic</a></td><td>1.0.0</td><td>Simple BASIC interpreter with interactive mode and examples</td></tr>
-<tr><td><a href="packages/lua-5.3-5.3.6.tar.b64">lua-5.3</a></td><td>5.3.6</td><td>Lua 5.3.6 interpreter, compiler and static library</td></tr>
-<tr><td><a href="packages/sdl2-lib-2.32.10.tar.b64.00">sdl2-lib</a></td><td>2.32.10</td><td>SDL 2.32.10 minimal JapOS port with libgui window, VirtioGPU and framebuffer fallback, software renderer and sdldemo (zlib)</td></tr>
-<tr><td><a href="packages/server-1.0.0.tar.b64">server</a></td><td>1.0.0</td><td>Static HTTP/1.1 file server with a configuration file</td></tr>
-<tr><td><a href="packages/ssh-1.0.0.tar.b64">ssh</a></td><td>1.0.0</td><td>SSH-2 client with password and public key authentication</td></tr>
-<tr><td><a href="packages/term-games-1.0.0.tar.b64">term-games</a></td><td>1.0.0</td><td>20 fullscreen terminal games with a menu, scores and high scores</td></tr>
-<tr><td><a href="packages/tinygl-0.4.1.tar.b64">tinygl</a></td><td>0.4.1</td><td>TinyGL 0.4.1 software OpenGL subset with JapOS GPU present backend and gldemo (MIT)</td></tr>
-<tr><td><a href="packages/zepto-1.0.0.tar.b64">zepto</a></td><td>1.0.0</td><td>Fullscreen text editor with configurable syntax highlighting for C, ASM, Lua and Basic</td></tr>
+<tr><th>Package</th><th>Version</th><th>Description</th><th>License</th></tr>
+<tr><td><a href="packages/browser-1.5.0.tar">browser</a></td><td>1.5.0</td><td>JapOS web browser with QuickJS JavaScript, HTML/CSS, tabs, bookmarks and downloads</td><td>MIT (browser and QuickJS)</td></tr>
+<tr><td><a href="packages/driver-base-1.0.0.tar">driver-base</a></td><td>1.0.0</td><td>30 loadable .jmod hardware drivers for JapOS (network, disk, filesystem, display, keyboard, pci, custom)</td><td>MIT</td></tr>
+<tr><td><a href="packages/freetype-2.15.0.tar">freetype</a></td><td>2.15.0</td><td>FreeType 2.15.0 font rendering library with headers</td><td>FreeType License (FTL) or GPLv2</td></tr>
+<tr><td><a href="packages/git-2.56.1.tar">git</a></td><td>2.56.1</td><td>Git 2.56.1 distributed version control system (depends on zlib)</td><td>GPLv2 (some parts LGPL-2.1)</td></tr>
+<tr><td><a href="packages/hello-1.0.0.tar">hello</a></td><td>1.0.0</td><td>Hello world test package for the JapOS pkg manager</td><td>MIT</td></tr>
+<tr><td><a href="packages/jap-games-1.0.0.tar">jap-games</a></td><td>1.0.0</td><td>Jap Games: platformer, TinyGL 3D racer, tower defense and village RPG with launcher</td><td>MIT (includes TinyGL, MIT)</td></tr>
+<tr><td><a href="packages/jap-sdk-1.5.0.tar">jap-sdk</a></td><td>1.5.0</td><td>JapOS SDK: jap-lua interpreter with desktop API, jap-new templates and Lua/C examples (depends on lua-5.3)</td><td>MIT, Lua license for liblua</td></tr>
+<tr><td><a href="packages/japbasic-1.0.0.tar">japbasic</a></td><td>1.0.0</td><td>Simple BASIC interpreter with interactive mode and examples</td><td>MIT</td></tr>
+<tr><td><a href="packages/libpng-1.6.59.tar">libpng</a></td><td>1.6.59</td><td>libpng 1.6.59 PNG image library with headers (depends on zlib)</td><td>libpng license</td></tr>
+<tr><td><a href="packages/lua-5.3-5.3.6.tar">lua-5.3</a></td><td>5.3.6</td><td>Lua 5.3.6 interpreter, compiler and static library</td><td>MIT (Lua.org, PUC-Rio)</td></tr>
+<tr><td><a href="packages/make-4.4.1.tar">make</a></td><td>4.4.1</td><td>GNU Make 4.4.1 build automation tool</td><td>GPLv3</td></tr>
+<tr><td><a href="packages/ncurses-6.6.tar">ncurses</a></td><td>6.6</td><td>ncurses 6.6 terminal UI libraries with headers and terminfo entries</td><td>MIT-like ncurses license</td></tr>
+<tr><td><a href="packages/sdl2-lib-2.32.10.tar">sdl2-lib</a></td><td>2.32.10</td><td>SDL 2.32.10 minimal JapOS port with libgui window, VirtioGPU and framebuffer fallback, software renderer and sdldemo</td><td>zlib</td></tr>
+<tr><td><a href="packages/server-1.0.0.tar">server</a></td><td>1.0.0</td><td>Static HTTP/1.1 file server with a configuration file</td><td>MIT</td></tr>
+<tr><td><a href="packages/sqlite-3.55.0.tar">sqlite</a></td><td>3.55.0</td><td>SQLite 3.55.0 embedded database library and sqlite3 shell</td><td>Public domain</td></tr>
+<tr><td><a href="packages/ssh-1.0.0.tar">ssh</a></td><td>1.0.0</td><td>SSH-2 client with password and public key authentication</td><td>MIT, Mbed TLS Apache-2.0</td></tr>
+<tr><td><a href="packages/term-games-1.0.0.tar">term-games</a></td><td>1.0.0</td><td>20 fullscreen terminal games with a menu, scores and high scores</td><td>MIT</td></tr>
+<tr><td><a href="packages/tinygl-0.4.1.tar">tinygl</a></td><td>0.4.1</td><td>TinyGL 0.4.1 software OpenGL subset with JapOS GPU present backend and gldemo</td><td>MIT (Fabrice Bellard)</td></tr>
+<tr><td><a href="packages/zepto-1.1.0.tar">zepto</a></td><td>1.1.0</td><td>Fullscreen text editor and light IDE with project files, build output and configurable syntax highlighting</td><td>MIT</td></tr>
+<tr><td><a href="packages/zlib-1.4.tar">zlib</a></td><td>1.4</td><td>zlib 1.4 compression library with libz.a, headers and minigzip</td><td>zlib license</td></tr>
 </table>
 <p>Sources live in <code>source/</code> in the
 <a href="https://github.com/antoniokiddev90/JapOS-repo">GitHub repository</a>.
-Lua is Copyright Lua.org, PUC-Rio, under the MIT license. TinyGL is by Fabrice Bellard under the MIT license. SDL is under the zlib license. Package links are base64-encoded .tar files; pkg decodes them and verifies the SHA-256 from the index.</p>
+Every package carries its license texts in <code>licenses/</code> inside the
+<code>.tar</code>, installed to <code>/usr/share/licenses/&lt;package&gt;/</code>.
+Package links name the uncompressed <code>.tar</code> from the index; when a
+<code>.tar</code> is not served directly, <code>pkg</code> falls back to a
+base64-encoded <code>.tar.b64</code> (or numbered parts for large packages),
+decodes it and verifies the same SHA-256.</p>
 </body>
 </html>

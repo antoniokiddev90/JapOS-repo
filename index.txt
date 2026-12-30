@@ -1,11 +1,21 @@
 # JapOS package index: name|version|file|size|sha256|depends|description
+browser|1.5.0|browser-1.5.0.tar|2007040|6d4c9fcfaa5e3cc0709f489b9642026d75192397445dd3897a1e80518dc078f4|-|JapOS web browser with QuickJS JavaScript, HTML/CSS, tabs, bookmarks and downloads
 driver-base|1.0.0|driver-base-1.0.0.tar|2211840|a0c90e683596310163835e642acc7bed4d9733c88dc5dc12dc371709b5958bb5|-|30 loadable .jmod hardware drivers for JapOS (network, disk, filesystem, display, keyboard, pci, custom)
+freetype|2.15.0|freetype-2.15.0.tar|2140160|314f4ce1ef7bfad9f2a425a1d43c661b862c784ccaf07a8dbaa67e9f7cad9d5a|-|FreeType 2.15.0 font rendering library with headers
+git|2.56.1|git-2.56.1.tar|5754880|d6559b22831d6a4c4212ea311d5325ac3919373349a776efc7cc57c926292abb|zlib|Git 2.56.1 distributed version control system
 hello|1.0.0|hello-1.0.0.tar|71680|248aaef168221e845c2b56b00c746ecca7e61fc1e8ee3c6c48c0a451ffe3c255|-|Hello world test package for the JapOS pkg manager
+jap-games|1.0.0|jap-games-1.0.0.tar|1341440|8a2d2ad917ee4a7e0e462cd24989fd9dd6f6bbf63d23dd981c240673f1f1dce0|-|Jap Games: platformer, TinyGL 3D racer, tower defense and village RPG with launcher
+jap-sdk|1.5.0|jap-sdk-1.5.0.tar|583680|3a56d4844236441039c7a31be4f680eca4100289b246d3b14f268757e708d922|lua-5.3|JapOS SDK: jap-lua interpreter with desktop API, jap-new templates and Lua/C examples
 japbasic|1.0.0|japbasic-1.0.0.tar|163840|9b76da0b0db46f3046415121df631a93f867fac0d3a1421ad3a51e37d63449b3|-|Simple BASIC interpreter with interactive mode and examples
+libpng|1.6.59|libpng-1.6.59.tar|512000|97da6da6fe2b41e76ca2dc410f7b7604ac520812a40f04855687acd0841d1541|zlib|libpng 1.6.59 PNG image library with headers
 lua-5.3|5.3.6|lua-5.3-5.3.6.tar|1095680|8102fcded7a06f41686541b35a9df9f72345d4439863cf3019efe11a830973bf|-|Lua 5.3.6 interpreter, compiler and static library
-sdl2-lib|2.32.10|sdl2-lib-2.32.10.tar|5109760|b3aa25d37c13eef6347d982fecda939d8839242a441768e73a1b1bb7a9ef4f51|-|SDL 2.32.10 minimal JapOS port with libgui window, VirtioGPU and framebuffer fallback, software renderer and sdldemo
+make|4.4.1|make-4.4.1.tar|389120|fcd07643053b235f193a4bbcdf4504a6f434f6311a50919ebbb5cd86f1a4f536|-|GNU Make 4.4.1 build automation tool
+ncurses|6.6|ncurses-6.6.tar|1228800|4c1567275008387b7bccb0f1b1ae1fa4771499cccb4bcc8a98744b1dc3cd7ea9|-|ncurses 6.6 terminal UI libraries with headers and terminfo entries
+sdl2-lib|2.32.10|sdl2-lib-2.32.10.tar|5150720|7b593b925fc6a7f09659408575dee9c8b91f2fae376dcf7816763cd225813b4b|-|SDL 2.32.10 minimal JapOS port with libgui window, VirtioGPU and framebuffer fallback, software renderer and sdldemo
 server|1.0.0|server-1.0.0.tar|122880|5f3e6e73abde91675c28e979d1328ebf4e07accb5f58ceaa73a1c90b96aaab4c|-|Static HTTP/1.1 file server with a configuration file
+sqlite|3.55.0|sqlite-3.55.0.tar|5109760|9dd0146373f2dae3121749acce9bb86b2f3f6ce1fc222664866966872288967b|-|SQLite 3.55.0 embedded database library and sqlite3 shell
 ssh|1.0.0|ssh-1.0.0.tar|481280|93a4683782f312763dbe3ff0d5494028831207aaf92a55f24fc09e8a0efa93d6|-|SSH-2 client with password and public key authentication
 term-games|1.0.0|term-games-1.0.0.tar|245760|78ae506075bf0459adc085e0a331c412bbf4eaf4cd6952968d7406b22df84547|-|20 fullscreen terminal games with a menu, scores and high scores
 tinygl|0.4.1|tinygl-0.4.1.tar|471040|505b7355430c7e9544ddb045c0c980c674c91cffe59351c887ea636cc5dd4651|-|TinyGL 0.4.1 software OpenGL subset with JapOS GPU present backend and gldemo
-zepto|1.0.0|zepto-1.0.0.tar|133120|abf917c732db2d4010bb0104b48d7ccf8281134cb01acf9e699d1c7fdbc7b9e6|-|Fullscreen text editor with configurable syntax highlighting for C, ASM, Lua and Basic
+zepto|1.1.0|zepto-1.1.0.tar|184320|7471ad2fbd63b7d4dbc32f48173e9c276248bce169327358ec13ebb6672f92d1|-|Fullscreen text editor and light IDE with project files, build output and configurable syntax highlighting
+zlib|1.4|zlib-1.4.tar|450560|35e8a60fb721eb908d81ac6a4ddd31f0b606fe12ec04678c7ad4a0182f6f1b4a|-|zlib 1.4 compression library with libz.a, headers and minigzip
