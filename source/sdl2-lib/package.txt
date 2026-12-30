@@ -1,0 +1,4 @@
+name=sdl2-lib
+version=2.32.10
+description=SDL 2.32.10 minimal JapOS port with libgui window, VirtioGPU and framebuffer fallback, software renderer and sdldemo
+depends=-
