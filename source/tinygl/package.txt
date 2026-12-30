@@ -1,0 +1,4 @@
+name=tinygl
+version=0.4.1
+description=TinyGL 0.4.1 software OpenGL subset with JapOS GPU present backend and gldemo
+depends=-
