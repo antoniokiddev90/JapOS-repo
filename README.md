@@ -14,7 +14,7 @@ pkg update
 pkg list
 pkg search lua
 pkg info ssh
-pkg install lua-5.3 japbasic zepto ssh server term-games tinygl sdl2-lib
+pkg install lua-5.3 japbasic zepto ssh server term-games tinygl sdl2-lib driver-base
 pkg upgrade
 pkg remove zepto
 ```
@@ -63,6 +63,7 @@ rejected. See `docs/pkg.md` in the JapOS repository for the full specification.
 
 | Package | Version | Description | License |
 | --- | --- | --- | --- |
+| driver-base | 1.0.0 | 30 loadable .jmod hardware drivers (network, disk, filesystem, display, keyboard, pci, custom) installing to /usr/lib/modules | MIT |
 | hello | 1.0.0 | Hello world test package for the JapOS pkg manager | MIT |
 | japbasic | 1.0.0 | Simple BASIC interpreter with interactive mode and examples | MIT |
 | lua-5.3 | 5.3.6 | Lua 5.3.6 interpreter, compiler and static library | MIT (Lua.org, PUC-Rio) |
@@ -82,6 +83,10 @@ TinyGL 0.4.1 is by Fabrice Bellard under the MIT license; see
 `source/tinygl/README.md`. SDL 2.32.10 is under the zlib license; see
 `source/sdl2-lib/README.md` and `licenses/SDL.txt` inside the package.
 Both fall back to CPU rendering when no VirtioGPU device is present.
+driver-base installs its modules to `/usr/lib/modules`, which `modctl`
+searches before `/lib/modules`, so they load without rebooting and
+override the base copies; removing the package leaves the base modules
+working. See `source/driver-base/README.md`.
 
 ## Building a package
 

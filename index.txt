@@ -1,4 +1,5 @@
 # JapOS package index: name|version|file|size|sha256|depends|description
+driver-base|1.0.0|driver-base-1.0.0.tar|2211840|a0c90e683596310163835e642acc7bed4d9733c88dc5dc12dc371709b5958bb5|-|30 loadable .jmod hardware drivers for JapOS (network, disk, filesystem, display, keyboard, pci, custom)
 hello|1.0.0|hello-1.0.0.tar|71680|248aaef168221e845c2b56b00c746ecca7e61fc1e8ee3c6c48c0a451ffe3c255|-|Hello world test package for the JapOS pkg manager
 japbasic|1.0.0|japbasic-1.0.0.tar|163840|9b76da0b0db46f3046415121df631a93f867fac0d3a1421ad3a51e37d63449b3|-|Simple BASIC interpreter with interactive mode and examples
 lua-5.3|5.3.6|lua-5.3-5.3.6.tar|1095680|8102fcded7a06f41686541b35a9df9f72345d4439863cf3019efe11a830973bf|-|Lua 5.3.6 interpreter, compiler and static library
